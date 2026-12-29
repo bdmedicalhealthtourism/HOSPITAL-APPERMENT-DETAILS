@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>মেডিকেল ভিসা MRZ সাবমিশন</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --border: #d5dce5;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #059669;
+      --primary-hover: #047857;
+      --secondary: #eef2f6;
+      --success-bg: #ecfdf5;
+      --success-text: #065f46;
+      --error-bg: #fef2f2;
+      --error-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 14px;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+
+    .hint {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .mrz-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .mrz-box label {
+      display: block;
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 96px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      resize: vertical;
+      background: #fafbfd;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--secondary);
+      color: var(--text);
+      transition: 0.15s ease;
+    }
+
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    button.primary:hover {
+      background: var(--primary-hover);
+    }
+
+    button:hover {
+      filter: brightness(0.97);
+    }
+
+    .status {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-top: 12px;
+      background: var(--success-bg);
+      color: var(--success-text);
+      border: 1px solid #a7f3d0;
+    }
+
+    .status.error {
+      background: var(--error-bg);
+      color: var(--error-text);
+      border-color: #fecaca;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>মেডিকেল ভিসা MRZ ফর্ম</h1>
+    <p class="hint">পাসপোর্টের নিচের ২ লাইনের MRZ কোড বসান (Patient, Attendant 1, Attendant 2 ও Attendant 3):</p>
+
+    <div class="mrz-grid">
+      <div class="mrz-box">
+        <label for="mrz_patient">Patient MRZ (2 Lines)</label>
+        <textarea id="mrz_patient" placeholder="P<BGDBALA<<SHISHIR<<<<<<<<<<<<<<<<<<<<<<<<&#10;A117120341BGD0212056M33080737811999692<<<<14"></textarea>
+      </div>
+      <div class="mrz-box">
+        <label for="mrz_att1">Attendant 1 MRZ (2 Lines)</label>
+        <textarea id="mrz_att1" placeholder="Attendant 1 MRZ Line 1&#10;Attendant 1 MRZ Line 2"></textarea>
+      </div>
+      <div class="mrz-box">
+        <label for="mrz_att2">Attendant 2 MRZ (2 Lines)</label>
+        <textarea id="mrz_att2" placeholder="Attendant 2 MRZ Line 1&#10;Attendant 2 MRZ Line 2"></textarea>
+      </div>
+      <div class="mrz-box">
+        <label for="mrz_att3">Attendant 3 MRZ (2 Lines)</label>
+        <textarea id="mrz_att3" placeholder="Attendant 3 MRZ Line 1&#10;Attendant 3 MRZ Line 2"></textarea>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="primary" onclick="submitMRZ()">Submit</button>
+      <button type="button" onclick="clearForm()">Clear</button>
+    </div>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxo-zlieUG58ibCwhhgwmxQVPZZ0NM-LeS4ofeH1YGzbDl6IBLuQrz_QlEn0BlwIdx2/exec";
+    const DEFAULT_EMAIL = "bdmedicalhealthtourism@gmail.com";
+    const DEFAULT_HIGH_COMM = "DHAKA";
+
+    function showStatus(msg, isError = false) {
+      const el = document.getElementById("status");
+      el.textContent = msg;
+      el.className = isError ? "status error" : "status";
+      el.style.display = "block";
+    }
+
+    function parseTD3MRZ(rawText) {
+      const lines = rawText
+        .toUpperCase()
+        .split(/\r?\n/)
+        .map(l => l.replace(/[^A-Z0-9<]/g, "").trim())
+        .filter(l => l.length >= 30);
+
+      if (lines.length < 2) return null;
+
+      const line1 = lines[0].padEnd(44, "<");
+      const line2 = lines[1].padEnd(44, "<");
+
+      const nameSection = line1.slice(5);
+      const parts = nameSection.split("<<");
+      const surname = (parts[0] || "").replace(/<+/g, " ").trim();
+      const givenNames = (parts[1] || "").replace(/<+/g, " ").trim();
+      const fullName = [givenNames, surname].filter(Boolean).join(" ").trim();
+
+      const passportNo = line2.slice(0, 9).replace(/</g, "").trim();
+
+      const dobRaw = line2.slice(13, 19);
+      let dobFormatted = "";
+      if (/^\d{6}$/.test(dobRaw)) {
+        const yy = parseInt(dobRaw.slice(0, 2), 10);
+        const mm = dobRaw.slice(2, 4);
+        const dd = dobRaw.slice(4, 6);
+        const currentYY = new Date().getFullYear() % 100;
+        const yyyy = yy <= currentYY + 5 ? 2000 + yy : 1900 + yy;
+        dobFormatted = ${dd}-${mm}-${yyyy};
+      }
+
+      const sexChar = line2.slice(20, 21);
+      let gender = "";
+      if (sexChar === "M") gender = "MALE";
+      else if (sexChar === "F") gender = "FEMALE";
+      else if (sexChar && sexChar !== "<") gender = "OTHER";
+
+      return {
+        fullName,
+        gender,
+        dob: dobFormatted,
+        nationality: "BANGLADESH",
+        passportNo
+      };
+    }
+
+    function formatPersonBlock(title, startNo, person, defaultGender = "") {
+      const d = person || {};
+      return [
+        title,
+        ${startNo}.Name : ${d.fullName || ""},
+        ${startNo + 1}.Gender : ${d.gender || defaultGender},
+        ${startNo + 2}.Date of Birth : ${d.dob || ""},
+        ${startNo + 3}.Nationality : BANGLADESH,
+        ${startNo + 4}.Passport No : ${d.passportNo || ""},
+        `${startNo + 5}.Address in Native Country : `,
+        `${startNo + 6}.Contact Number : `,
+        ${startNo + 7}.Gmail I'd : ${DEFAULT_EMAIL},
+        `${startNo + 8}.Relationship with the patient : `
+      ];
+    }
+
+    function buildNotepadText(p, a1, a2, a3) {
+      const pData = p || {};
+      return [
+        1.Patient Name : ${pData.fullName || ""},
+        2.Gender : ${pData.gender || ""},
+        3.Date of Birth : ${pData.dob || ""},
+        4.Nationality : BANGLADESH,
+        5.Passport No : ${pData.passportNo || ""},
+        `6.Address in Native Country : `,
+        `7.Contact Number : `,
+        8.Gmail I'd : ${DEFAULT_EMAIL},
+        `9.Hospital Name : `,
+        `10.Hospital Address : `,
+        `11.Department (Speciality) : `,
+        13.High Commission : ${DEFAULT_HIGH_COMM},
+        ``,
+        ...formatPersonBlock("Details of Attendant 1 :-", 14, a1),
+        ``,
+        ...formatPersonBlock("Details of Attendant 2 :-", 24, a2, "MALE"),
+        ``,
+        ...formatPersonBlock("Details of Attendant 3 :-", 34, a3)
+      ].join("\r\n");
+    }
+
+    async function submitMRZ() {
+      const pRaw = document.getElementById("mrz_patient").value.trim();
+      const a1Raw = document.getElementById("mrz_att1").value.trim();
+      const a2Raw = document.getElementById("mrz_att2").value.trim();
+      const a3Raw = document.getElementById("mrz_att3").value.trim();
+
+      if (!pRaw && !a1Raw && !a2Raw && !a3Raw) {
+        showStatus("অন্তত একটি MRZ কোড বসাতে হবে।", true);
+        return;
+      }
+
+      const pParsed = parseTD3MRZ(pRaw);
+      const a1Parsed = parseTD3MRZ(a1Raw);
+      const a2Parsed = parseTD3MRZ(a2Raw);
+      const a3Parsed = parseTD3MRZ(a3Raw);
+
+      if (pRaw && !pParsed) {
+        showStatus("Patient MRZ সঠিক নয়। ২ লাইনের MRZ কোড চেক করুন।", true);
+        return;
+      }
+
+      const textContent = buildNotepadText(pParsed, a1Parsed, a2Parsed, a3Parsed);
+      const patientName = (pParsed && pParsed.fullName) || "Unknown";
+
+      showStatus("Google Doc-এ পাঠানো হচ্ছে...");
+
+      try {
+        await fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            patientName,
+            textContent,
+            patient: pParsed,
+            attendant1: a1Parsed,
+            attendant2: a2Parsed,
+            attendant3: a3Parsed,
+            mrz: {
+              patient: pRaw,
+              attendant1: a1Raw,
+              attendant2: a2Raw,
+              attendant3: a3Raw
+            }
+          })
+        });
+        showStatus("সফলভাবে জমা হয়েছে!");
+      } catch (err) {
+        showStatus("পাঠাতে সমস্যা হয়েছে: " + err.message, true);
+      }
+    }
+
+    function clearForm() {
+      ["mrz_patient", "mrz_att1", "mrz_att2", "mrz_att3"].forEach(id => {
+        document.getElementById(id).value = "";
+      });
+      document.getElementById("status").style.display = "none";
+    }
+  </script>
+</body>
+</html>
